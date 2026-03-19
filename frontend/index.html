@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agent Support N1 – Dashboard IA</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <!-- ═══════════════ HEADER ═══════════════ -->
+  <header class="header">
+    <div class="header-left">
+      <div class="logo">
+        <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+          <circle cx="16" cy="16" r="16" fill="#6366f1"/>
+          <path d="M10 16l4 4 8-8" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="logo-text">Agent N1 <span class="logo-ai">AI</span></span>
+      </div>
+      <span class="header-subtitle">Supervision Intelligente</span>
+    </div>
+    <div class="header-center">
+      <div class="health-pill" id="health-pill">
+        <span class="health-dot"></span>
+        <span id="health-label">Chargement...</span>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="header-stats">
+        <div class="hstat">
+          <span class="hstat-val" id="hstat-score">—</span>
+          <span class="hstat-lbl">Score</span>
+        </div>
+        <div class="hstat">
+          <span class="hstat-val" id="hstat-alerts">—</span>
+          <span class="hstat-lbl">Alertes</span>
+        </div>
+        <div class="hstat">
+          <span class="hstat-val" id="hstat-incidents">—</span>
+          <span class="hstat-lbl">Incidents</span>
+        </div>
+      </div>
+      <button class="btn btn-primary" id="btn-analyze" onclick="runAnalysis()">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M8 5v3l2 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        Analyser
+      </button>
+      <div class="auto-refresh-toggle">
+        <label class="toggle-switch">
+          <input type="checkbox" id="auto-refresh" checked />
+          <span class="slider"></span>
+        </label>
+        <span class="toggle-label">Auto</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ═══════════════ MAIN LAYOUT ═══════════════ -->
+  <main class="main-grid">
+
+    <!-- LEFT COLUMN: Services + Charts -->
+    <div class="col-left">
+
+      <!-- Services Grid -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <rect x="1" y="3" width="14" height="10" rx="2" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M5 3V2M11 3V2M1 7h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+            Services
+          </h2>
+          <span class="panel-badge" id="services-count">0</span>
+        </div>
+        <div class="services-grid" id="services-grid">
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+        </div>
+      </section>
+
+      <!-- Performance Chart -->
+      <section class="panel panel-chart">
+        <div class="panel-header">
+          <h2 class="panel-title">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <polyline points="1,12 5,7 9,9 15,3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            Tendances de Performance
+          </h2>
+          <div class="chart-filters">
+            <button class="chip chip-active" data-metric="cpu_usage" onclick="setChartMetric('cpu_usage', this)">CPU</button>
+            <button class="chip" data-metric="memory_usage" onclick="setChartMetric('memory_usage', this)">Mémoire</button>
+            <button class="chip" data-metric="response_time_ms" onclick="setChartMetric('response_time_ms', this)">Latence</button>
+            <button class="chip" data-metric="error_rate" onclick="setChartMetric('error_rate', this)">Erreurs</button>
+          </div>
+        </div>
+        <div class="chart-wrapper">
+          <canvas id="perf-chart"></canvas>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- CENTER COLUMN: Alerts + Tickets -->
+    <div class="col-center">
+
+      <!-- Alerts Panel -->
+      <section class="panel panel-alerts">
+        <div class="panel-header">
+          <h2 class="panel-title">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <path d="M8 1.5L1.5 13.5h13L8 1.5z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+              <path d="M8 6v4M8 11.5v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+            Alertes
+          </h2>
+          <div class="alert-filters">
+            <button class="chip chip-active" data-filter="all" onclick="filterAlerts('all', this)">Toutes</button>
+            <button class="chip" data-filter="open" onclick="filterAlerts('open', this)">Ouvertes</button>
+            <button class="chip" data-filter="critical" onclick="filterAlerts('critical', this)">Critiques</button>
+          </div>
+        </div>
+        <div class="alerts-list" id="alerts-list">
+          <div class="empty-state">
+            <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+              <circle cx="16" cy="16" r="14" stroke="currentColor" stroke-width="1.5" opacity="0.3"/>
+              <path d="M16 10v6M16 19v2" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0.3"/>
+            </svg>
+            <p>Chargement des alertes...</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tickets Panel -->
+      <section class="panel panel-tickets">
+        <div class="panel-header">
+          <h2 class="panel-title">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <rect x="2" y="1" width="12" height="14" rx="2" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M5 5h6M5 8h6M5 11h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+            Tickets d'Incident
+          </h2>
+          <span class="panel-badge" id="tickets-count">0</span>
+        </div>
+        <div class="tickets-list" id="tickets-list">
+          <div class="empty-state">
+            <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+              <rect x="4" y="2" width="24" height="28" rx="3" stroke="currentColor" stroke-width="1.5" opacity="0.3"/>
+              <path d="M10 11h12M10 16h12M10 21h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity="0.3"/>
+            </svg>
+            <p>Aucun ticket pour l'instant</p>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- RIGHT COLUMN: AI Analysis -->
+    <div class="col-right">
+
+      <!-- AI Analysis Panel -->
+      <section class="panel panel-ai">
+        <div class="panel-header">
+          <h2 class="panel-title">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <path d="M8 1C4.134 1 1 4.134 1 8s3.134 7 7 7 7-3.134 7-7-3.134-7-7-7z" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M5.5 9.5c.5 1 1.5 1.5 2.5 1.5s2-.5 2.5-1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              <circle cx="6" cy="7" r="0.75" fill="currentColor"/>
+              <circle cx="10" cy="7" r="0.75" fill="currentColor"/>
+            </svg>
+            Agent IA – Analyse N1
+          </h2>
+          <div class="ai-status" id="ai-status">
+            <span class="ai-status-dot"></span>
+            <span id="ai-status-text">En attente</span>
+          </div>
+        </div>
+
+        <!-- Question input -->
+        <div class="ai-question-bar">
+          <input
+            type="text"
+            id="ai-question"
+            class="ai-question-input"
+            placeholder="Posez une question spécifique à l'agent... (optionnel)"
+          />
+          <button class="btn btn-sm btn-primary" onclick="runAnalysis()">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+              <path d="M2 8h12M10 4l4 4-4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Analysis content -->
+        <div class="ai-content" id="ai-content">
+          <div class="ai-placeholder">
+            <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+              <circle cx="24" cy="24" r="22" stroke="currentColor" stroke-width="1.5" opacity="0.2"/>
+              <path d="M24 14v10l6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0.3"/>
+              <circle cx="24" cy="24" r="3" stroke="currentColor" stroke-width="1.5" opacity="0.4"/>
+            </svg>
+            <p>Cliquez sur <strong>Analyser</strong> pour lancer l'agent IA</p>
+            <p class="ai-hint">L'agent analysera les métriques, acquittera les alertes critiques, créera des tickets et recommandera des actions.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Actions Timeline -->
+      <section class="panel panel-timeline">
+        <div class="panel-header">
+          <h2 class="panel-title">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M8 4v4l3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+            Actions de l'Agent
+          </h2>
+          <span class="panel-badge" id="actions-count">0</span>
+        </div>
+        <div class="timeline" id="actions-timeline">
+          <div class="empty-state">
+            <p>Les actions de l'agent apparaîtront ici</p>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Toast container -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
