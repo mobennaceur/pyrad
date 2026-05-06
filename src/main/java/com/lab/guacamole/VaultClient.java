@@ -47,6 +47,8 @@ public class VaultClient implements Closeable {
         this.httpClient = HttpClients.custom()
             .setDefaultRequestConfig(config)
             .build();
+
+        log.info("VaultClient initialisé — addr={}, timeout={}ms", this.vaultAddr, TIMEOUT_MS);
     }
 
     /**
@@ -62,7 +64,7 @@ public class VaultClient implements Closeable {
             throw new IllegalArgumentException("path must not be blank");
 
         String url = vaultAddr + "/v1/" + path;
-        log.debug("Reading Vault secret: {}", url);
+        log.debug("Lecture du secret Vault — url={}", url);
 
         HttpGet request = new HttpGet(url);
         request.setHeader("X-Vault-Token", vaultToken);
@@ -70,36 +72,49 @@ public class VaultClient implements Closeable {
 
         try (CloseableHttpResponse response = httpClient.execute(request)) {
             int status = response.getStatusLine().getStatusCode();
+            log.debug("Réponse Vault — status={}, path={}", status, path);
 
-            if (status == 403)
+            if (status == 403) {
+                log.error("Vault: accès refusé (403) — path={}", path);
                 throw new Exception(
                     "Vault: accès refusé (403) — vérifier vault-token dans guacamole.properties");
-            if (status == 404)
+            }
+            if (status == 404) {
+                log.error("Vault: secret introuvable (404) — path={}", path);
                 throw new Exception(
                     "Vault: secret introuvable (404) — chemin incorrect : " + path);
-            if (status != 200)
+            }
+            if (status != 200) {
+                log.error("Vault: erreur HTTP inattendue — status={}, path={}", status, path);
                 throw new Exception("Vault: erreur HTTP " + status);
+            }
 
             String body = EntityUtils.toString(response.getEntity());
             JsonObject root = JsonParser.parseString(body).getAsJsonObject();
 
             // KV v2 wraps the user data under response → data → data
             JsonObject outer = root.getAsJsonObject("data");
-            if (outer == null)
+            if (outer == null) {
+                log.error("Vault: réponse malformée — champ 'data' absent, path={}", path);
                 throw new Exception(
                     "Vault: réponse malformée — champ 'data' absent pour : " + path);
+            }
 
             JsonObject inner = outer.getAsJsonObject("data");
-            if (inner == null)
+            if (inner == null) {
+                log.error("Vault: réponse malformée — champ 'data.data' absent, path={}", path);
                 throw new Exception(
                     "Vault: réponse malformée — champ 'data.data' absent pour : " + path);
+            }
 
+            log.info("Secret Vault lu avec succès — path={}, champs={}", path, inner.keySet());
             return inner;
         }
     }
 
     @Override
     public void close() throws IOException {
+        log.debug("Fermeture du VaultClient");
         httpClient.close();
     }
 }
